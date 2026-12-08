@@ -127,8 +127,10 @@ att_post-start() {
   fi
 
   # ---- Issue 2: dashboard layout drops the URL on bounce to /signin ----
-  # Match `({ locals }) => { ... if (!locals.user) { ... redirect(302, "/signin")` and
-  # rewrite to carry the current path as ?redirect=<encoded>.
+  # Match `if (!locals.user) { ... redirect(302, "/signin")` and rewrite it to carry
+  # the current path as ?redirect=<encoded>. The redirect may use `url` only when the
+  # load function has it in scope; builds use either `async ({ locals }) => {` or
+  # `async (event) => { const { locals } = event;`. All seds are idempotent.
   local layout_files
   layout_files=$(docker exec "$cid" sh -c 'grep -rl "if (!locals.user)" /app/packages/frontend/build/server/chunks 2>/dev/null | grep -v "\.map$"' || true)
   if [[ -z "$layout_files" ]]; then
@@ -136,16 +138,22 @@ att_post-start() {
   else
     echo "$layout_files" | while IFS= read -r f; do
       [[ -z "$f" ]] && continue
-      # Skip if already patched.
-      if docker exec "$cid" grep -qF '"/signin?redirect="' "$f"; then
-        echo "[OPENARCHIVER] layout-redirect patch: already patched in $f"
-        continue
-      fi
       docker exec "$cid" sed -i \
         -e 's|const load = async ({ locals }) => {|const load = async ({ locals, url }) => {|' \
-        -e 's|throw redirect(302, "/signin");|throw redirect(302, "/signin?redirect=" + encodeURIComponent(url.pathname + url.search));|' \
+        -e 's|const { locals } = event;|const { locals, url } = event;|' \
         "$f"
-      echo "[OPENARCHIVER] layout-redirect patch: $f"
+      if docker exec "$cid" grep -qE 'async \(\{ locals, url \}\) => \{|const \{ locals, url \} = event;' "$f"; then
+        docker exec "$cid" sed -i \
+          's|throw redirect(302, "/signin");|throw redirect(302, "/signin?redirect=" + encodeURIComponent(url.pathname + url.search));|' \
+          "$f"
+        echo "[OPENARCHIVER] layout-redirect patch: $f"
+      else
+        # `url` is not in scope: keep the plain redirect, never leave an undefined `url`.
+        docker exec "$cid" sed -i \
+          's|throw redirect(302, "/signin?redirect=" + encodeURIComponent(url.pathname + url.search));|throw redirect(302, "/signin");|' \
+          "$f"
+        echo "[OPENARCHIVER] layout-redirect patch: load signature not recognised in $f, left unpatched"
+      fi
     done
   fi
 
