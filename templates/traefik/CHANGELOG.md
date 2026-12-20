@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20 — Nextcloud WebDAV dotfile whitelist
+- parsers/zz-nextcloud-webdav-dotfiles.yaml: new, whitelist parser that drops PROPFIND requests with 404 under `/remote.php/dav/` and `/remote.php/webdav/` whose last path part starts with a dot: macOS Finder (WebDAVFS) looks up `._<name>`, `.hidden`, `.Spotlight-V100` and `.metadata_never_index…` in every folder, and `crowdsecurity/http-probing` banned the user (mayfly, #49); every other 404 on those paths still counts
+- note: after the sync, `restart crowdsec` loads the parser; check with `cscli parsers list`
+
 ## 2026-11-25 — CrowdSec whitelists: one folder mount
 - five files moved from parsers/s02-enrich/ to parsers/: zz-traefik-bouncer-self-403, zz-zammad-attachments, zz-onlyoffice-assets, zz-nextcloud-webdav, zz-nextcloud-preview; zz-immich-thumbnails.yaml is new
 - docker-compose.yml: one mount `./parsers:/etc/crowdsec/parsers/s02-enrich/custom:ro` replaces the five per-file mounts; crowdsec >= 1.6.3 loads subfolders of a stage as local items of that stage, a new parser needs no compose change any more

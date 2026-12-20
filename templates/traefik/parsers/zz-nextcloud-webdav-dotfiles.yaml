@@ -1,0 +1,14 @@
+# macOS Finder ("Connect to Server", user agent WebDAVFS) asks with PROPFIND in every folder it
+# opens for macOS helper files that the server does not have: `._<name>` (AppleDouble), `.hidden`,
+# `.Spotlight-V100`, `.metadata_never_index…`. Nextcloud answers 404 for each, and after about ten
+# of them within seconds crowdsecurity/http-probing bans the user (mayfly, 2026-12-17/19).
+# PROPFIND with 404 on a WebDAV path whose last part starts with a dot is dropped before the
+# scenarios; Nextcloud answers 401 there without a login, so only logged-in requests can get 404.
+# Every other 404 on the WebDAV paths still counts.
+name: local/nextcloud-webdav-dotfiles
+description: "Ignore Nextcloud WebDAV lookups of missing dotfiles (macOS Finder)"
+filter: "evt.Parsed.program startsWith 'traefik' && evt.Meta.http_verb == 'PROPFIND' && (evt.Meta.http_path startsWith '/remote.php/dav/' || evt.Meta.http_path startsWith '/remote.php/webdav/')"
+whitelist:
+  reason: "nextcloud webdav dotfile lookup"
+  expression:
+    - "int(evt.Meta.http_status) == 404 && evt.Meta.http_path matches '/[.][^/?]*/?([?].*)?$'"
