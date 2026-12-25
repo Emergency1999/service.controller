@@ -109,7 +109,7 @@ att_post-start() {
   local cid
   cid=$(docker compose -p $SERVICE_DIR_NAME ps -q openarchiver)
   if [[ -z "$cid" ]]; then
-    echo "[OPENARCHIVER] container not running, skipping bundle patches" >&2
+    echo "[OPENARCHIVER] container not running, skipping bundle patches and search index check" >&2
     return 0
   fi
 
@@ -176,6 +176,32 @@ att_post-start() {
       echo "[OPENARCHIVER] login-redirect patch: $f"
     done
   fi
+
+  # ---- Search index: rebuild whatever is missing in it ----
+  # volumes/meilidata is not in the backups (.borgignore), so the index is empty after a restore.
+  # Queue OpenArchiver's own "Verify index coverage" job: it re-indexes, in the background, every
+  # mail that is marked as indexed but not in the index. It needs the `emails` index, which the
+  # backend creates while it starts, hence the retries.
+  # `process.exit`: open Redis connections would keep node running.
+  local out end=$((SECONDS + 180))
+  until out=$(docker exec -w /app/packages/backend/dist/services "$cid" node -e '
+    const fail = (e) => { console.error(e.message.split("\n")[0]); process.exit(1); };
+    setTimeout(fail, 20000, new Error("no answer within 20 seconds"));
+    (async () => {
+      const { SearchService } = require("./SearchService.js");
+      const { IndexMaintenanceService } = require("./IndexMaintenanceService.js");
+      await new SearchService().getIndexedCount("emails");
+      await IndexMaintenanceService.triggerVerifyIndex();
+      process.exit(0);
+    })().catch(fail);
+  ' 2>&1); do
+    if ((SECONDS >= end)); then
+      echo "[OPENARCHIVER] search index check: FAILED, not started: ${out##*$'\n'}" >&2
+      return 0
+    fi
+    sleep 5
+  done
+  echo "[OPENARCHIVER] search index check: queued, missing mails are re-indexed in the background"
 }
 
 # MAIN

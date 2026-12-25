@@ -83,7 +83,7 @@ before syncing and pass them on when handing over to
 incomplete):
 
 ```bash
-for f in docker-compose.yml .env service.sh .gitignore; do
+for f in docker-compose.yml .env service.sh .gitignore .borgignore; do
   diff -u $BASE_DIR/.controller/templates/<t>/$f $BASE_DIR/<service>/$f
 done
 # plus any config files / traefik/ YAMLs the template ships
@@ -97,7 +97,8 @@ Phase 2):
 1. **Bring over** — structural template improvements: new/changed containers, mounts, labels,
    healthchecks, new env *variables* (added with **empty** values — the user fills real
    secrets; generate values per the template's comments where they say to), new `service.sh`
-   commands/attachments, new config files, `.gitignore` additions.
+   commands/attachments, new config files, `.gitignore` and `.borgignore`
+   additions.
 2. **Do not touch** — service-local state that legitimately differs from the template: real
    `DOMAIN` and secret values, filled SMTP blocks, install-local tweaks (extra middleware, a
    port uncommented for debugging). Template placeholders never win over live values.

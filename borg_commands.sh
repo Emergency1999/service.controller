@@ -117,12 +117,15 @@ borg_list() {
 
 # borg_backup <name>: with BORG_WARNINGS_OK=1 a backup that borg only warned
 # about counts, e.g. one with a file that changed while it was read
+# what matches a pattern in the service's .borgignore is left out
 borg_backup() {
   borg_check_name "$1" "generate"
+  local exclude=()
+  [ -f .borgignore ] && exclude=(--exclude-from .borgignore)
 
   echo "[BORG] Backup current data..."
   set +e # disable exit on error
-  sudo -E borg create --stats --progress --compression zlib "::$name" .
+  sudo -E borg create --stats --progress --compression zlib "${exclude[@]}" "::$name" .
   local rc=$?
   set -e # enable exit on error
   # borg ends with 1 when it only warned, with 2 when it failed

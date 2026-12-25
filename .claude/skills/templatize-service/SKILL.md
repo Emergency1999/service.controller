@@ -75,6 +75,7 @@ Build the allowlist from what is actually referenced:
 | `.env` | sanitized per Phase 3 — never copied verbatim |
 | `service.sh` | custom commands/attachments are the value of a template — keep them |
 | `.gitignore` | must contain `volumes` (add `generated` if the service uses it) |
+| `.borgignore` | if present; only caches and what rebuilds itself at start (see CLAUDE.md) |
 
 **In when referenced or present (after sanitizing):**
 

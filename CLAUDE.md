@@ -111,6 +111,12 @@ subcommand modules:
 - **Restore preserves `.git`** — `borg restore-*` moves `.git` to `$BASE_DIR/.tmp/<service>/.git` before
   wiping and restores it after, so service-level git history survives a fresh restore. Pass `--clean-git`
   to skip the move-aside dance and let the backup's `.git` win.
+- **`.borgignore`** — patterns in this file of a service are left out of its borg backups, in
+  [Borg's syntax](https://borgbackup.readthedocs.io/en/1.2-maint/usage/help.html#borg-patterns), not git's: `cache` does not
+  match in subfolders (use `sh:**/cache`), `!` has no effect and gives no error. End a folder with a slash
+  (`volumes/meilidata/`): it is then restored empty, with owner and rights. **Only list** what the service needs neither to
+  start nor to work (caches), or what provably rebuilds itself completely at start. Never data, databases, uploads,
+  configuration or keys; in doubt it is backed up.
 - **Traefik per-service conf** — if a service has a `traefik/` subdirectory containing file-provider
   YAMLs (middlewares, routers, services beyond what compose labels can express),
   [traefik_link.sh](traefik_link.sh) bind-mounts it onto `$BASE_DIR/.traefik/<service>/` on

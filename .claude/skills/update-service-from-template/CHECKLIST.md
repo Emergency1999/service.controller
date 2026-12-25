@@ -18,7 +18,8 @@ service dir.
       service's copy (no copy → all entries pending). Spot-check bullets against the
       template files.
 - [ ] No template changelog → structural `diff -u` per template file
-      (`docker-compose.yml`, `.env`, `service.sh`, `.gitignore`, config files, `traefik/`).
+      (`docker-compose.yml`, `.env`, `service.sh`, `.gitignore`, `.borgignore`, config files,
+      `traefik/`).
 
 ## 3. Sort and merge (Claude → User for ambiguity)
 
